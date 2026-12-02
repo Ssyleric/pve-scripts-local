@@ -1,194 +1,194 @@
-# README – Supervision du conteneur `pve-scripts-local`
+# README: Monitoring of the `pve-scripts-local` container
 
-## 1. Objectif
+## 1. Objective
 
-Ce conteneur LXC `pve-scripts-local` héberge l’application **PVE Scripts Local** (ProxmoxVE-Local), qui permet de gérer les scripts d’aide Proxmox en local, sans dépendre directement du site web.
+The `pve-scripts-local` LXC container hosts the **PVE Scripts Local** application (ProxmoxVE-Local), which allows managing the Proxmox helper scripts locally, without depending directly on the website.
 
-Ce README décrit un script Bash qui :
+This README describes a Bash script that:
 
-- Vérifie l’état général du conteneur (OS, uptime, charge, mémoire, disques).
-- Vérifie l’état de l’application **PVE Scripts Local** :
-  - service systemd (`pvescriptslocal`) ;
-  - accessibilité HTTP sur `http://127.0.0.1:3000`.
-- Inventorie tous les scripts locaux sous ` /opt/ProxmoxVE-Local/scripts`.
-- Détecte les **changements** dans ces scripts :
-  - fichiers **nouveaux** (téléchargés) ;
-  - fichiers **supprimés** ;
-  - fichiers **modifiés** (taille ou date de modification).
-- Envoie un **résumé** dans un canal **Discord** + un **log détaillé en pièce jointe**, en respectant :
-  - la limite stricte de **2000 caractères** ;
-  - un JSON propre via `jq -Rs` ;
-  - l’envoi de fichier via `curl -F`.
+- Checks the general state of the container (OS, uptime, load, memory, disks).
+- Checks the state of the **PVE Scripts Local** application:
+  - systemd service (`pvescriptslocal`);
+  - HTTP accessibility on `http://127.0.0.1:3000`.
+- Lists all local scripts under `/opt/ProxmoxVE-Local/scripts`.
+- Detects **changes** in these scripts:
+  - **new** files (downloaded);
+  - **deleted** files;
+  - **modified** files (size or modification date).
+- Sends a **summary** to a **Discord** channel + a **detailed log as an attachment**, while respecting:
+  - the strict limit of **2000 characters**;
+  - clean JSON through `jq -Rs`;
+  - file upload through `curl -F`.
 
-Le script est prévu pour tourner **tous les jours à 06h00** via `cron`.
+The script is designed to run **every day at 06:00** through `cron`.
 
 ---
 
-## 2. Principe de fonctionnement
+## 2. Principle of operation
 
-1. **Collecte d’informations système**
-   - OS, hostname, IP, uptime humain + date de démarrage, charge moyenne, mémoire utilisée.
-   - Espace disque sur `/` et sur le répertoire applicatif `/opt/ProxmoxVE-Local`.
+1. **Collection of system information**
+   - OS, hostname, IP, human-readable uptime + start date, load average, used memory.
+   - Disk space on `/` and on the application directory `/opt/ProxmoxVE-Local`.
 
-2. **Vérification de PVE Scripts Local**
-   - Lecture de la version de l’application (fichier `VERSION` si présent).
-   - Version de Node.js (`node -v`).
-   - Statut du service `pvescriptslocal` via `systemctl`.
-   - Test HTTP sur `http://127.0.0.1:3000` via `curl` (code HTTP ou absence de réponse).
+2. **Check of PVE Scripts Local**
+   - Reading of the application version (`VERSION` file if present).
+   - Node.js version (`node -v`).
+   - Status of the `pvescriptslocal` service through `systemctl`.
+   - HTTP test on `http://127.0.0.1:3000` through `curl` (HTTP code or no response).
 
-3. **Inventaire des scripts locaux**
-   - Répertoire principal : `LOCAL_SCRIPTS_DIR=/opt/ProxmoxVE-Local/scripts`.
-   - Comptage du nombre de fichiers scripts.
-   - Calcul de la taille totale.
+3. **Inventory of the local scripts**
+   - Main directory: `LOCAL_SCRIPTS_DIR=/opt/ProxmoxVE-Local/scripts`.
+   - Count of the number of script files.
+   - Computation of the total size.
 
-4. **Baseline et détection de changements**
-   - Le script maintient un fichier de référence :
+4. **Baseline and change detection**
+   - The script maintains a reference file:
      - `BASELINE=/var/lib/pve-scripts-local/scripts_baseline.txt`
-   - Format : `chemin_relatif|taille|mtime_epoch`, trié.
-   - Première exécution :
-     - Tous les fichiers sont considérés comme l’état initial.
-   - Exécutions suivantes :
-     - Détection :
-       - des **nouveaux fichiers** (présents maintenant, absents avant) ;
-       - des **fichiers supprimés** (présents avant, absents maintenant) ;
-       - des **fichiers modifiés** (taille ou date modifiée).
-     - Résumé des changements sous forme :
+   - Format: `relative_path|size|mtime_epoch`, sorted.
+   - First run:
+     - All files are considered as the initial state.
+   - Following runs:
+     - Detection of:
+       - **new files** (present now, absent before);
+       - **deleted files** (present before, absent now);
+       - **modified files** (size or modification date).
+     - Summary of the changes in the form:
        - `X nouveau(x), Y supprimé(s), Z modifié(s).`
 
-5. **Log détaillé et envoi vers Discord**
-   - Un log complet est généré à chaque exécution dans :
+5. **Detailed log and sending to Discord**
+   - A complete log is generated at each run in:
      - `/var/log/pve-scripts-local/pve-scripts-local_status_YYYY-MM-DDTHH-MM-SS+ZZZZ.log`
-   - Le message Discord contient un **résumé synthétique** :
-     - état du conteneur ;
-     - état de l’application PVE Scripts Local ;
-     - stats sur les scripts ;
-     - résumé des changements.
-   - Le message respecte la limite de **2000 caractères** (tronquage propre si nécessaire).
-   - Le log complet est envoyé comme **pièce jointe** avec `curl -F`.
+   - The Discord message contains a **short summary**:
+     - state of the container;
+     - state of the PVE Scripts Local application;
+     - statistics on the scripts;
+     - summary of the changes.
+   - The message respects the limit of **2000 characters** (clean truncation if necessary).
+   - The complete log is sent as an **attachment** with `curl -F`.
 
 ---
 
-## 3. Prérequis
+## 3. Prerequisites
 
-- Conteneur LXC `pve-scripts-local` sous **Debian 13**.
-- Application **PVE Scripts Local** installée dans :
+- LXC container `pve-scripts-local` under **Debian 13**.
+- **PVE Scripts Local** application installed in:
   - `/opt/ProxmoxVE-Local`
-- Accès root (ou équivalent) dans le conteneur.
-- Outils nécessaires :
+- Root access (or equivalent) in the container.
+- Required tools:
   - `curl`
-  - `jq` (installé automatiquement si absent).
-- Un **webhook Discord** valide (URL à renseigner dans le script).
+  - `jq` (installed automatically if missing).
+- A valid **Discord webhook** (URL to set in the script).
 
 ---
 
-## 4. Installation du script
+## 4. Script installation
 
-### 4.1. Création du répertoire des scripts
+### 4.1. Creation of the scripts directory
 
-Dans le conteneur `pve-scripts-local` :
+In the `pve-scripts-local` container:
 
 ```bash
 mkdir -p /home/scripts
 ```
 
-### 4.2. Création du script
+### 4.2. Creation of the script
 
-Créer le fichier :
+Create the file:
 
 ```bash
 nano /home/scripts/pve-scripts-local-status.sh
 ```
 
-Coller le **script nettoyé** (voir annexe à la fin de ce README), puis sauvegarder.
+Paste the **cleaned script** (see the appendix at the end of this README), then save.
 
-Rendre le script exécutable :
+Make the script executable:
 
 ```bash
 chmod +x /home/scripts/pve-scripts-local-status.sh
 ```
 
-### 4.3. Répertoires de travail
+### 4.3. Working directories
 
-Le script utilise automatiquement :
+The script automatically uses:
 
-- Pour l’état / baseline :
+- For the state / baseline:
   - `/var/lib/pve-scripts-local/`
-- Pour les logs :
+- For the logs:
   - `/var/log/pve-scripts-local/`
 
-Ils sont créés si nécessaire.
+They are created if necessary.
 
 ---
 
-## 5. Test manuel
+## 5. Manual test
 
-Lancer un test :
+Run a test:
 
 ```bash
 /home/scripts/pve-scripts-local-status.sh
 ```
 
-À la fin :
+At the end:
 
-- Un fichier log doit apparaître dans :
+- A log file must appear in:
   - `/var/log/pve-scripts-local/`
-- Un message doit être visible dans le canal Discord :
-  - avec un **résumé** dans le texte ;
-  - et le **log complet** en pièce jointe.
+- A message must be visible in the Discord channel:
+  - with a **summary** in the text;
+  - and the **complete log** as an attachment.
 
 ---
 
-## 6. Planification quotidienne à 06h00
+## 6. Daily scheduling at 06:00
 
-Pour lancer ce check **tous les jours à 06h00**, ajouter une entrée `cron` :
+To run this check **every day at 06:00**, add a `cron` entry:
 
 ```bash
 crontab -e
 ```
 
-Ajouter la ligne suivante :
+Add the following line:
 
 ```cron
 0 6 * * * /home/scripts/pve-scripts-local-status.sh >/dev/null 2>&1
 ```
 
-Explication :
-- `0 6 * * *` → tous les jours à **06h00**.
-- La sortie standard et les erreurs sont ignorées (`>/dev/null 2>&1`), le détail étant dans le log et dans Discord.
+Explanation:
+- `0 6 * * *` → every day at **06:00**.
+- Standard output and errors are ignored (`>/dev/null 2>&1`), the detail being in the log and in Discord.
 
 ---
 
-## 7. Emplacement des fichiers générés
+## 7. Location of the generated files
 
-- **Baseline des scripts** :
+- **Scripts baseline**:
   - `/var/lib/pve-scripts-local/scripts_baseline.txt`
 
-- **Logs** :
+- **Logs**:
   - `/var/log/pve-scripts-local/pve-scripts-local_status_YYYY-MM-DDTHH-MM-SS+ZZZZ.log`
 
-Ces fichiers peuvent être sauvegardés ou copiés dans une procédure de backup si nécessaire.
+These files can be saved or copied in a backup procedure if necessary.
 
 ---
 
-## 8. Réinitialiser la baseline
+## 8. Resetting the baseline
 
-Si tu veux repartir d’un état “propre” (par exemple après un gros changement de scripts), tu peux supprimer la baseline :
+If you want to start again from a “clean” state (for example after a large change of scripts), you can delete the baseline:
 
 ```bash
 rm -f /var/lib/pve-scripts-local/scripts_baseline.txt
 ```
 
-Lors de la prochaine exécution du script :
+At the next run of the script:
 
-- Tous les scripts actuels seront considérés comme **nouvelle baseline**.
-- Le résumé Discord indiquera une **initialisation**.
+- All the current scripts will be considered as the **new baseline**.
+- The Discord summary will indicate an **initialization**.
 
 ---
 
-## 9. Annexe : Script complet (nettoyé)
+## 9. Appendix: Complete script (cleaned)
 
-> ⚠️ **Important :** ce script est **nettoyé** :  
-> - L’URL du webhook Discord est mise sous forme de **placeholder**.  
-> - Aucun code sensible, aucun e-mail réel, aucune donnée privée.
+> ⚠️ **Important:** this script is **cleaned**:
+> - The Discord webhook URL is replaced by a **placeholder**.
+> - No sensitive code, no real e-mail, no private data.
 
-Pense à remplacer `"<DISCORD_WEBHOOK_URL>"` par ton URL réelle.
+Remember to replace `"<DISCORD_WEBHOOK_URL>"` with your real URL.
